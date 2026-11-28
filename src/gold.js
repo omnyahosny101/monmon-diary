@@ -45,6 +45,57 @@ function goldSVG(rows, sel){
     '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent" class="ghit"/></svg>';
 }
 
+/* ---- Workmanship + tax calculator (Egyptian vs Italian) ----
+   Egyptian VAT on gold jewellery = 14% of workmanship. The Tax Authority fixes an average
+   workmanship per gram for each year (1 Jul 2026 – 30 Jun 2027: 18K 96.64 EGP/g; 21K ≈ 94.12 after the 10% rise),
+   and shops usually charge 14% of that, not of what they actually charge. Both options are offered.
+   S.goldCalc = {w, k, eg, it, st, tax:'fixed'|'pct'} */
+const GOLD_AVG_MK = {18: 96.64, 21: 94.12};
+function goldCalcState(){ const c = S.goldCalc = S.goldCalc || {}; if (c.k == null) c.k = 18; if (c.eg == null) c.eg = 200; if (c.it == null) c.it = 300; if (c.st == null) c.st = 10; if (!c.tax) c.tax = 'fixed'; return c; }
+function goldKPrice(k, last, lastLive){
+  if (k === 21){ const a = last.k21, b = lastLive.k21;
+    return {pay: a ? a.pay : last.pay * 7 / 6, get: b ? b.get : (lastLive.get != null ? lastLive.get * 7 / 6 : null)}; }
+  return {pay: last.pay, get: lastLive.get};
+}
+function goldCalcRows(last, lastLive){
+  const c = goldCalcState(), w = +c.w || 0, P = goldKPrice(+c.k, last, lastLive);
+  const one = rate => { const gold = w * P.pay, mk = w * (+rate || 0), tax = c.tax === 'pct' ? mk * 0.14 : w * GOLD_AVG_MK[+c.k] * 0.14, st = w * (+c.st || 0);
+    const total = gold + mk + tax + st, back = P.get != null ? w * P.get : null;
+    return {gold, mk, tax, st, total, per: w ? total / w : 0, back, loss: back != null ? total - back : null}; };
+  const E = one(c.eg), I = one(c.it), f = v => v == null ? '—' : fmt(v);
+  if (!w) return '<p class="small muted" style="margin:0">' + A2('Type the weight to see the full price.', 'اكتبي الوزن عشان تشوفي السعر كامل.') + '</p>';
+  const row = (label, k, strong) => '<tr' + (strong ? ' class="gtot"' : '') + '><td>' + label + '</td><td class="num">' + f(E[k]) + '</td><td class="num">' + f(I[k]) + '</td></tr>';
+  return '<table class="tbl gctbl"><thead><tr><th></th><th>' + A2('Egyptian', 'مصري') + '</th><th>' + A2('Italian', 'إيطالي') + '</th></tr></thead><tbody>' +
+    row(A2('Gold', 'تمن الدهب'), 'gold') + row(A2('Workmanship', 'المصنعية'), 'mk') + row(A2('Tax (VAT)', 'الضريبة'), 'tax') + row(A2('Stamp', 'الدمغة'), 'st') +
+    row(A2('Total to pay', 'الإجمالي اللي هتدفعيه'), 'total', true) + row(A2('Per gram, all in', 'الجرام شامل كل حاجة'), 'per') +
+    row(A2('If I sell it back today', 'لو بعتيها النهارده'), 'back') + row(A2('What I’d lose', 'هتخسري لو بعتيها'), 'loss') +
+    '</tbody></table>' +
+    '<p class="small muted" style="margin:0">' + A2('Gold at ', 'سعر الجرام عيار ') + c.k + ': <b class="num">' + fmt(P.pay) + '</b> ' + A2('EGP' + (+c.k === 21 && !last.k21 ? ' (worked out from 18K)' : ''), 'جنيه' + (+c.k === 21 && !last.k21 ? ' (محسوب من عيار ١٨)' : '')) + '</p>';
+}
+function goldCalcHTML(last, lastLive){
+  const c = goldCalcState(), taxFixed = GOLD_AVG_MK[+c.k] * 0.14;
+  const chip = (attr, val, on, label) => '<button class="chip' + (on ? ' on' : '') + '" ' + attr + '="' + val + '">' + label + '</button>';
+  return '<div class="card" id="gCalc"><div class="card-head"><h2>' + A2('Workmanship & tax calculator', 'حاسبة المصنعية والضريبة') + '</h2></div>' +
+    '<div class="row"><label class="field" style="flex:1 1 110px"><span>' + A2('Weight (grams)', 'الوزن (جرام)') + '</span><input class="in num" data-gc="w" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="' + esc(c.w || '') + '"></label>' +
+      '<div class="field" style="flex:1 1 110px"><span>' + A2('Karat', 'العيار') + '</span><div class="chips">' + chip('data-gck', 18, +c.k === 18, '18') + chip('data-gck', 21, +c.k === 21, '21') + '</div></div></div>' +
+    '<div class="row"><label class="field" style="flex:1 1 90px"><span>' + A2('Egyptian workmanship / g', 'مصنعية المصري / جرام') + '</span><input class="in num" data-gc="eg" type="number" inputmode="decimal" min="0" value="' + esc(c.eg) + '"></label>' +
+      '<label class="field" style="flex:1 1 90px"><span>' + A2('Italian workmanship / g', 'مصنعية الإيطالي / جرام') + '</span><input class="in num" data-gc="it" type="number" inputmode="decimal" min="0" value="' + esc(c.it) + '"></label>' +
+      '<label class="field" style="flex:1 1 70px"><span>' + A2('Stamp / g', 'الدمغة / جرام') + '</span><input class="in num" data-gc="st" type="number" inputmode="decimal" min="0" value="' + esc(c.st) + '"></label></div>' +
+    '<div class="field"><span>' + A2('Tax', 'الضريبة') + '</span><div class="chips">' +
+      chip('data-gct', 'fixed', c.tax === 'fixed', A2('Official: ', 'الرسمية: ') + taxFixed.toFixed(2) + A2(' EGP/g', ' ج/جرام')) +
+      chip('data-gct', 'pct', c.tax === 'pct', A2('14% of workmanship', '١٤٪ من المصنعية')) + '</div></div>' +
+    '<div id="gcRes">' + goldCalcRows(last, lastLive) + '</div>' +
+    '<p class="small muted" style="margin:0;line-height:1.7">' + A2(
+      'Workmanship changes from shop to shop and piece to piece — type what the shop tells you. Egyptian 18K is usually around 150–250 EGP/g; Italian is usually more. The tax is 14% on workmanship only; most shops charge it on the official yearly average (' + GOLD_AVG_MK[18] + ' EGP/g for 18K), some on their own workmanship. When you sell, workmanship and tax don’t come back.',
+      'المصنعية بتختلف من محل لمحل ومن قطعة لقطعة، فاكتبي الرقم اللي المحل يقولهولك. المصري عيار ١٨ غالبًا حوالي ١٥٠–٢٥٠ ج/جرام، والإيطالي غالبًا أعلى. الضريبة ١٤٪ على المصنعية بس، ومعظم المحلات بتحسبها على المتوسط الرسمي للسنة (' + GOLD_AVG_MK[18] + ' ج/جرام لعيار ١٨)، وفي محلات بتحسبها على مصنعيتها. ولما تبيعي، المصنعية والضريبة ما بيرجعوش.') + '</p></div>';
+}
+function goldCalcBind(el, last, lastLive){
+  const c = goldCalcState(), res = $('#gcRes', el);
+  $$('[data-gc]', el).forEach(i => { i.oninput = () => { c[i.dataset.gc] = i.value === '' ? '' : +i.value; res.innerHTML = goldCalcRows(last, lastLive); }; i.onchange = () => save(); });
+  $$('[data-gck]', el).forEach(b => b.onclick = () => { c.k = +b.dataset.gck; save(); VIEWS['money.gold'](el); });
+  $$('[data-gct]', el).forEach(b => b.onclick = () => { c.tax = b.dataset.gct; save(); VIEWS['money.gold'](el); });
+}
+
 VIEWS['money.gold'] = function(el){
   const again = () => { if (el.isConnected && nav.tab === 'money' && nav.sub.money === 'gold') VIEWS['money.gold'](el); };
   if (Date.now() - GOLD_AT > 600000){ GOLD_AT = Date.now(); goldLoad(again); }
@@ -77,6 +128,8 @@ VIEWS['money.gold'] = function(el){
         (lastLive.get != null ? '<span>' + A2('Buy–sell gap', 'الفرق بين الشرا والبيع') + ': <b class="num">' + fmt(last.pay - lastLive.get) + '</b> ' + A2('EGP/g', 'ج/جرام') + '</span>' : '') +
       '</div></div>' +
 
+    goldCalcHTML(last, lastLive) +
+
     '<div class="card"><div class="card-head"><h2>' + A2('Daily price', 'السعر يوم بيوم') + '</h2></div>' +
       '<div class="seg" style="margin-bottom:4px">' + ranges.map(r => '<button data-gr="' + r[0] + '" aria-pressed="' + (String(R) === String(r[0])) + '">' + r[1] + '</button>').join('') + '</div>' +
       '<div class="gread"><span class="gd">' + esc(nice(s.d)) + '</span>' +
@@ -102,6 +155,7 @@ VIEWS['money.gold'] = function(el){
       'These are gram prices with no workmanship. When you buy jewellery the shop adds workmanship (مصنعية) and tax on top; when you sell, the shop usually pays the “sell” price only, sometimes minus a little. Prices update about 4 times a day from iSagha.',
       'دي أسعار الجرام الخام من غير مصنعية. لما تشتري مشغولات المحل بيزوّد المصنعية والضريبة فوق السعر ده، ولما تبيعي المحل غالبًا بيدفعلك سعر «البيع لمحل» بس، وساعات بيخصم حاجة بسيطة. الأسعار بتتحدث حوالي ٤ مرات في اليوم من آي صاغة.') + '</p></div>';
 
+  goldCalcBind(el, last, lastLive);
   $$('[data-gr]', el).forEach(b => b.onclick = () => { const v = b.dataset.gr; ui.goldRange = v === 'all' ? 'all' : +v; ui.goldSel = null; VIEWS['money.gold'](el); });
   const svg = $('.gchart', el);
   const pick = e => { const r = svg.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width * 340, n = rows.length;

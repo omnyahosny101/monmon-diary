@@ -32,12 +32,25 @@ def sane(pay, get_):
     return 500 < get_ <= pay < 100000 and (pay - get_) / pay < 0.08
 
 
-def from_isagha():
-    s = get('https://isagha.com/')
-    row = re.search(r'data-unit="18".*?</tr>', s, re.S).group(0)
+EXTRA = {}
+
+
+def isagha_unit(s, unit):
+    row = re.search(r'data-unit="' + unit + r'".*?</tr>', s, re.S).group(0)
     buy = re.search(r'board-buy.*?price-figure[^>]*>([\d.,]+)<', row, re.S).group(1)   # shop buys  -> she gets
     sell = re.search(r'board-sell.*?price-figure[^>]*>([\d.,]+)<', row, re.S).group(1)  # shop sells -> she pays
     return num(sell), num(buy)
+
+
+def from_isagha():
+    s = get('https://isagha.com/')
+    try:
+        p21, g21 = isagha_unit(s, '21')
+        if sane(p21, g21):
+            EXTRA['k21'] = {'pay': p21, 'get': g21}
+    except Exception as e:
+        print('21K failed:', e)
+    return isagha_unit(s, '18')
 
 
 def from_edahab():
@@ -107,6 +120,8 @@ def main():
                    'hi': max(got[1], prev.get('hi') or 0) if prev.get('get') else got[1],
                    'lo': min(got[1], prev.get('lo') or 1e9) if prev.get('get') else got[1],
                    't': now.strftime('%H:%M')}
+        if got[0] == 'iSagha' and 'k21' in EXTRA:
+            days[d]['k21'] = EXTRA['k21']
         data['updated'] = now.isoformat(timespec='minutes')
     elif '--backfill' not in sys.argv:
         print('no source worked')
