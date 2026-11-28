@@ -1,0 +1,21 @@
+name: Gold source probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+          for u in https://egypt.gold-price-today.com/ https://isagha.com/ https://edahabapp.com/ https://www.goldpricez.com/eg/gram https://market.isagha.com/prices https://www.elsaghaa.com/ ; do
+            echo "=================== $u"
+            curl -sL -m 30 -A "$UA" "$u" -o p.html -w "HTTP %{http_code} size %{size_download}\n"
+            python3 - <<'PY'
+          import re,html
+          s=open('p.html',encoding='utf-8',errors='ignore').read()
+          t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S)
+          t=html.unescape(re.sub(r'<[^>]+>',' ',t)); t=re.sub(r'\s+',' ',t)
+          for m in list(re.finditer(r'(18|١٨)',t))[:8]:
+              print('...',t[max(0,m.start()-160):m.end()+220])
+          PY
+          done
