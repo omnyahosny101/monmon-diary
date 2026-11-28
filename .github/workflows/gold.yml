@@ -1,0 +1,30 @@
+name: Gold price (18K, Egypt)
+
+on:
+  schedule:
+    - cron: "47 8,12,16,20 * * *"   # about 10:47, 14:47, 18:47, 22:47 Cairo
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Also fill the last 30 days from the archive"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get today's 18K price
+        run: python3 scripts/gold_fetch.py ${{ inputs.backfill && '--backfill' || '' }}
+      - name: Save it
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/gold.json
+          git diff --cached --quiet || git commit -m "Gold price $(date -u +%F)"
+          git pull --rebase && git push
