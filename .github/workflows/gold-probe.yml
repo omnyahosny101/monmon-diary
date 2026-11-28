@@ -7,15 +7,18 @@ jobs:
     steps:
       - run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
-          for u in https://egypt.gold-price-today.com/ https://isagha.com/ https://edahabapp.com/ ; do
-            echo "=================== LINKS $u"
-            curl -sL -m 30 -A "$UA" "$u" -o p.html
-            grep -oE 'href="[^"]+"' p.html | sort -u | grep -iE 'arch|hist|price|سعر|أرشيف|day|date|api|json|18' | head -40
-            grep -oE '(https?:)?//[^"'"'"' ]*(api|json)[^"'"'"' ]*' p.html | sort -u | head -15
+          for u in https://www.gold-price-today.com/egypt/historical/ https://market.isagha.com/prices ; do
+            echo "=================== $u"
+            curl -sL -m 30 -A "$UA" "$u" -o p.html -w "HTTP %{http_code} size %{size_download}\n"
+            grep -oE 'href="[^"]*(historical|history|archive)[^"]*"' p.html | sort -u | head -30
+            python3 - <<'PY'
+          import re,html
+          s=open('p.html',encoding='utf-8',errors='ignore').read()
+          for k in ['عيار 18','"18"','chart','labels','data:','datasets','series']:
+              i=s.find(k)
+              if i>=0: print('##',k, re.sub(r'\s+',' ',s[max(0,i-300):i+700]))
+          t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S)
+          t=html.unescape(re.sub(r'<[^>]+>',' ',t)); t=re.sub(r'\s+',' ',t)
+          print('TEXT', t[:3000])
+          PY
           done
-          echo "=================== RAW isagha table"
-          curl -sL -m 30 -A "$UA" https://isagha.com/ | python3 -c "
-          import sys,re; s=sys.stdin.read(); i=s.find('عيار 18'); print(s[i-1500:i+900])"
-          echo "=================== RAW gpt table"
-          curl -sL -m 30 -A "$UA" https://egypt.gold-price-today.com/ | python3 -c "
-          import sys,re; s=sys.stdin.read(); i=s.find('سعر الشراء'); print(s[i-600:i+1600]); j=s.find('الجمعة 27'); print('----'); k=s.find('التغير</th>'); print(s[k-800:k+1500])"
