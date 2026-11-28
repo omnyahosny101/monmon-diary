@@ -65,10 +65,17 @@ function goldCalcRows(last, lastLive){
   const E = one(c.eg), I = one(c.it), f = v => v == null ? '—' : fmt(v);
   if (!w) return '<p class="small muted" style="margin:0">' + A2('Type the weight to see the full price.', 'اكتبي الوزن عشان تشوفي السعر كامل.') + '</p>';
   const row = (label, k, strong) => '<tr' + (strong ? ' class="gtot"' : '') + '><td>' + label + '</td><td class="num">' + f(E[k]) + '</td><td class="num">' + f(I[k]) + '</td></tr>';
+  const sec = (label, emo) => '<tr class="gsec"><td colspan="3">' + emo + ' ' + label + '</td></tr>';
+  const gap = x => x.back != null ? x.gold - x.back : null; E.gap = gap(E); I.gap = gap(I);
   return '<table class="tbl gctbl"><thead><tr><th></th><th>' + A2('Egyptian', 'مصري') + '</th><th>' + A2('Italian', 'إيطالي') + '</th></tr></thead><tbody>' +
-    row(A2('Gold', 'تمن الدهب'), 'gold') + row(A2('Workmanship', 'المصنعية'), 'mk') + row(A2('Tax (VAT)', 'الضريبة'), 'tax') + row(A2('Stamp', 'الدمغة'), 'st') +
-    row(A2('Total to pay', 'الإجمالي اللي هتدفعيه'), 'total', true) + row(A2('Per gram, all in', 'الجرام شامل كل حاجة'), 'per') +
-    row(A2('If I sell it back today', 'لو بعتيها النهارده'), 'back') + row(A2('What I’d lose', 'هتخسري لو بعتيها'), 'loss') +
+    sec(A2('When I buy from a shop', 'لما أشتري من محل'), '\u{1F6CD}\uFE0F') +
+    row(A2('Gold', 'تمن الدهب'), 'gold') + row(A2('+ Workmanship', '+ المصنعية'), 'mk') + row(A2('+ Tax (VAT)', '+ الضريبة'), 'tax') + row(A2('+ Stamp', '+ الدمغة'), 'st') +
+    row(A2('Total I pay', 'الإجمالي اللي هدفعه'), 'total', true) + row(A2('Per gram, all in', 'الجرام شامل كل حاجة'), 'per') +
+    sec(A2('When I sell to a shop', 'لما أبيع لمحل'), '\u{1F4B0}') +
+    row(A2('I get (weight × sell price only)', 'هاخد (الوزن × سعر البيع بس)'), 'back', true) +
+    sec(A2('What I lose if I sell today', 'اللي هخسره لو بعت النهارده'), '\u{1F4C9}') +
+    row(A2('Workmanship', 'المصنعية'), 'mk') + row(A2('Tax', 'الضريبة'), 'tax') + row(A2('Stamp', 'الدمغة'), 'st') + row(A2('Buy–sell price gap', 'فرق سعر الشرا والبيع'), 'gap') +
+    row(A2('Total loss', 'إجمالي الخسارة'), 'loss', true) +
     '</tbody></table>' +
     '<p class="small muted" style="margin:0">' + A2('Gold at ', 'سعر الجرام عيار ') + c.k + ': <b class="num">' + fmt(P.pay) + '</b> ' + A2('EGP' + (+c.k === 21 && !last.k21 ? ' (worked out from 18K)' : ''), 'جنيه' + (+c.k === 21 && !last.k21 ? ' (محسوب من عيار ١٨)' : '')) + '</p>';
 }
@@ -86,8 +93,8 @@ function goldCalcHTML(last, lastLive){
       chip('data-gct', 'pct', c.tax === 'pct', A2('14% of workmanship', '١٤٪ من المصنعية')) + '</div></div>' +
     '<div id="gcRes">' + goldCalcRows(last, lastLive) + '</div>' +
     '<p class="small muted" style="margin:0;line-height:1.7">' + A2(
-      'Workmanship changes from shop to shop and piece to piece — type what the shop tells you. Egyptian 18K is usually around 150–250 EGP/g; Italian is usually more. The tax is 14% on workmanship only; most shops charge it on the official yearly average (' + GOLD_AVG_MK[18] + ' EGP/g for 18K), some on their own workmanship. When you sell, workmanship and tax don’t come back.',
-      'المصنعية بتختلف من محل لمحل ومن قطعة لقطعة، فاكتبي الرقم اللي المحل يقولهولك. المصري عيار ١٨ غالبًا حوالي ١٥٠–٢٥٠ ج/جرام، والإيطالي غالبًا أعلى. الضريبة ١٤٪ على المصنعية بس، ومعظم المحلات بتحسبها على المتوسط الرسمي للسنة (' + GOLD_AVG_MK[18] + ' ج/جرام لعيار ١٨)، وفي محلات بتحسبها على مصنعيتها. ولما تبيعي، المصنعية والضريبة ما بيرجعوش.') + '</p></div>';
+      'Workmanship changes from shop to shop and piece to piece — type what the shop tells you. Egyptian 18K is usually around 150–250 EGP/g; Italian is usually more. The tax is 14% on workmanship only; most shops charge it on the official yearly average (' + GOLD_AVG_MK[18] + ' EGP/g for 18K), some on their own workmanship. When you sell, the shop pays weight × its buying price only — workmanship, tax and stamp are lost.',
+      'المصنعية بتختلف من محل لمحل ومن قطعة لقطعة، فاكتبي الرقم اللي المحل يقولهولك. المصري عيار ١٨ غالبًا حوالي ١٥٠–٢٥٠ ج/جرام، والإيطالي غالبًا أعلى. الضريبة ١٤٪ على المصنعية بس، ومعظم المحلات بتحسبها على المتوسط الرسمي للسنة (' + GOLD_AVG_MK[18] + ' ج/جرام لعيار ١٨)، وفي محلات بتحسبها على مصنعيتها. ولما تبيعي، المحل بيدفعلك الوزن × سعر البيع بس، والمصنعية والضريبة والدمغة بيضيعوا.') + '</p></div>';
 }
 function goldCalcBind(el, last, lastLive){
   const c = goldCalcState(), res = $('#gcRes', el);
