@@ -34,13 +34,31 @@ const LAB_REF = {
   'HbA1c':             {unit:'%',           lo:4,    hi:5.6,  ar:'متوسط السكر في آخر 3 شهور.'},
   'AMH':               {unit:'ng/mL',       lo:1,    hi:4,    ar:'مخزون البويضات. بيعلى في التكيس.'},
 };
+/* Ideal (optimal) ranges for a woman in her 20s — narrower than the lab's normal range.
+   Hormones assume day 2–5 of the cycle. [lo, hi, why] */
+const LAB_IDEAL = {
+  'Hemoglobin':[13, 15, 'تحت 13 ممكن يبان في تعب ووقوع شعر حتى لو المعمل قال طبيعي.'],
+  'Haematocrit':[38, 44], 'RBCs':[4.2, 5.0], 'MCV':[85, 95], 'MCH':[28, 32], 'MCHC':[32, 35],
+  'RDW':[11.5, 13.5, 'فوق 13.5 ممكن يكون أول علامة لنقص الحديد قبل الهيموجلوبين ما يقل.'],
+  'Platelets':[200, 350], 'WBCs':[4.5, 7.5], 'Neutrophils':[2, 5], 'Lymphocytes':[1.5, 3.5], 'Monocytes':[0.2, 0.6], 'Eosinophils':[0.04, 0.3], 'Basophils':[0, 0.1],
+  'FSH':[3, 8, 'يوم 2–5. تحت 8 علامة كويسة لمخزون البويضات.'],
+  'LH':[2, 10, 'يوم 2–5، والأحسن يكون قريب من الـ FSH أو أقل منه.'],
+  'Prolactin':[4, 20], 'Total testosterone':[0.15, 0.45, 'الطريقة العادية مش دقيقة في الأرقام الواطية.'],
+  'TSH':[0.5, 2.5, 'المثالي للخصوبة والحمل تحت 2.5.'], 'Vitamin D':[40, 60],
+  'SHBG':[40, 100, 'لو أقل من 40 التستوستيرون الحر بيعلى.'], 'DHEA-S':[100, 300], '17-OH progesterone':[0, 1],
+  'Ferritin':[50, 150, 'للشعر الأحسن فوق 50.'], 'Vitamin B12':[500, 900], 'Fasting insulin':[2, 8], 'Fasting glucose':[75, 90], 'HbA1c':[4.5, 5.3], 'AMH':[1.5, 4.5, 'فوق 4.5–5 ممكن يكون علامة تكيس.'],
+};
+const labIdeal = t => { const r = LAB_IDEAL[t.name]; return r ? {lo:r[0], hi:r[1], why:r[2] || ''} : null; };
+/* status against the ideal range first, then the lab range: ideal · lowish/highish (normal but not ideal) · low/high (outside lab range) */
+const labStatus2 = t => { const st = labStatus(t), I = labIdeal(t), v = +t.value; if (st === 'na' || !I) return st;
+  if (v >= I.lo && v <= I.hi) return 'ideal'; if (st !== 'ok') return st; return v < I.lo ? 'lowish' : 'highish'; };
 const labStatus = t => { const v = +t.value; if (t.value === '' || isNaN(v)) return 'na'; if (t.lo !== '' && t.lo != null && v < +t.lo) return 'low'; if (t.hi !== '' && t.hi != null && v > +t.hi) return 'high'; return 'ok'; };
-const LAB_CHIP = {ok:['Normal','طبيعي','#2e9e6a'], low:['Low','قليل','#d9822b'], high:['High','عالي','#d64545'], na:['—','—','#999']};
+const LAB_CHIP = {ideal:['Ideal','مثالي','#2e9e6a'], lowish:['A bit low','واطي عن المثالي','#c49a00'], highish:['A bit high','عالي عن المثالي','#c49a00'], ok:['Normal','طبيعي','#2e9e6a'], low:['Low','قليل','#d9822b'], high:['High','عالي','#d64545'], na:['—','—','#999']};
 function labChip(st){ const c = LAB_CHIP[st]; return '<span class="labchip" style="--lc:' + c[2] + '">' + A2(c[0], c[1]) + '</span>'; }
 function labBar(t){
-  const v = +t.value, lo = +t.lo, hi = +t.hi; if (isNaN(v) || isNaN(lo) || isNaN(hi) || hi <= lo) return '';
-  const span = hi - lo, min = lo - span * 0.35, max = hi + span * 0.35, pos = x => Math.max(0, Math.min(100, (x - min) / (max - min) * 100));
-  return '<div class="labbar"><i style="left:' + pos(lo) + '%;right:' + (100 - pos(hi)) + '%"></i><b style="left:' + pos(v) + '%;background:' + LAB_CHIP[labStatus(t)][2] + '"></b></div>';
+  const v = +t.value, I = labIdeal(t), lo = I ? I.lo : +t.lo, hi = I ? I.hi : +t.hi; if (isNaN(v) || isNaN(lo) || isNaN(hi) || hi <= lo) return '';
+  const span = hi - lo, min = Math.min(lo - span * 0.6, v), max = Math.max(hi + span * 0.6, v), pos = x => Math.max(0, Math.min(100, (x - min) / (max - min) * 100));
+  return '<div class="labbar"><i style="left:' + pos(lo) + '%;right:' + (100 - pos(hi)) + '%"></i><b style="left:' + pos(v) + '%;background:' + LAB_CHIP[labStatus2(t)][2] + '"></b></div>';
 }
 function labsMigrate(){
   S.labs = Array.isArray(S.labs) ? S.labs : [];
@@ -63,20 +81,22 @@ function seedLabs27Nov(){
 VIEWS['me.labs'] = function(el){
   const visits = S.labs.slice().sort((a, b) => a.date < b.date ? 1 : -1);
   const latest = {}; visits.slice().reverse().forEach(v => v.tests.forEach(t => { (latest[t.name] = latest[t.name] || []).push(Object.assign({date:v.date}, t)); }));
-  const flags = Object.values(latest).map(h => h[h.length - 1]).filter(t => ['low', 'high'].includes(labStatus(t)));
-  const row = (t, v) => '<tr data-lt="' + v.id + '|' + esc(t.name) + '"><td><b><bdi dir="ltr">' + esc(t.name) + '</bdi></b>' + labBar(t) + '</td><td class="r num"><bdi dir="ltr">' + esc(t.value) + ' <small>' + esc(t.unit || '') + '</small></bdi></td><td class="r"><small class="num"><bdi dir="ltr">' + esc(t.lo) + '–' + esc(t.hi) + '</bdi></small><br>' + labChip(labStatus(t)) + '</td></tr>';
+  const flags = Object.values(latest).map(h => h[h.length - 1]).filter(t => ['low', 'high'].includes(labStatus2(t)));
+  const near = Object.values(latest).map(h => h[h.length - 1]).filter(t => ['lowish', 'highish'].includes(labStatus2(t)));
+  const row = (t, v) => '<tr data-lt="' + v.id + '|' + esc(t.name) + '"><td><b><bdi dir="ltr">' + esc(t.name) + '</bdi></b>' + labBar(t) + '</td><td class="r num"><bdi dir="ltr">' + esc(t.value) + ' <small>' + esc(t.unit || '') + '</small></bdi></td><td class="r"><small class="num"><bdi dir="ltr">' + (labIdeal(t) ? labIdeal(t).lo + '–' + labIdeal(t).hi : esc(t.lo) + '–' + esc(t.hi)) + '</bdi></small><br>' + labChip(labStatus2(t)) + '</td></tr>';
   el.innerHTML =
     '<div class="card tint"><h2>\u{1F9EA} ' + A2('My lab results', 'تحاليلي') + '</h2><p style="margin:0;font-weight:700">' +
       (!visits.length ? A2('No results yet.', 'لسه مفيش تحاليل.') :
         visits.length + ' ' + A2('lab visits · last on ', 'زيارات معمل · آخر واحدة ') + niceDM(visits[0].date) + '. ' +
-        (flags.length ? A2('Outside range: ', 'برا المعدل: ') + flags.map(t => '<bdi dir="ltr">' + esc(t.name) + ' ' + t.value + '</bdi>').join('، ') + '.' : A2('Everything is within range.', 'كل حاجة في المعدل الطبيعي.'))) +
+        (flags.length ? A2('Outside range: ', 'برا المعدل: ') + flags.map(t => '<bdi dir="ltr">' + esc(t.name) + ' ' + t.value + '</bdi>').join('، ') + '.' : A2('Everything is within range.', 'كل حاجة في المعدل الطبيعي.')) +
+        (near.length ? ' ' + A2('Normal but not ideal: ', 'طبيعي بس مش في المثالي: ') + near.map(t => '<bdi dir="ltr">' + esc(t.name) + ' ' + t.value + '</bdi>').join('، ') + '.' : '')) +
       '</p><button class="btn" id="lbNew">+ ' + A2('Add a lab visit', 'ضيفي زيارة معمل') + '</button></div>' +
     ('<div class="card"><h2>' + A2('Tests to do next', 'تحاليل لسه هعملها') + '</h2><div class="list">' + S.labsTodo.map(x =>
       '<div class="item' + (x.done ? ' done' : '') + '"><button class="tick' + (x.done ? ' on' : '') + '" data-ltd="' + x.id + '" aria-label="Done">' + CHECK + '</button><span class="t"><b><bdi dir="ltr">' + esc(x.name) + '</bdi></b>' + (x.why ? '<br><small>' + esc(x.why) + '</small>' : '') + '</span><button class="x" data-ltx="' + x.id + '" aria-label="Remove">×</button></div>').join('') +
       '</div><div class="row"><input class="in" id="ltN" placeholder="' + A2('Test name', 'اسم التحليل') + '" list="labNames"><button class="btn soft" id="ltAdd">' + A2('Add', 'ضيفي') + '</button></div></div>') +
     visits.map(v => '<div class="card"><div class="card-head"><h2>' + niceDM(v.date) + ' ' + v.date.slice(0, 4) + '</h2><button class="btn soft" data-lbe="' + v.id + '" style="padding:6px 10px">' + A2('Edit', 'تعديل') + '</button></div>' +
       '<p style="margin:0;font-weight:700">\u{1F3E5} ' + esc(v.lab || '') + '</p>' + (v.note ? '<p class="note" style="text-align:start">' + esc(v.note) + '</p>' : '') +
-      (v.tests.length ? '<div style="overflow-x:auto"><table class="tbl labtbl"><thead><tr><th>' + A2('Test', 'التحليل') + '</th><th class="r">' + A2('Result', 'النتيجة') + '</th><th class="r">' + A2('Range', 'المعدل') + '</th></tr></thead><tbody>' + v.tests.map(t => row(t, v)).join('') + '</tbody></table></div>' : '') +
+      (v.tests.length ? '<div style="overflow-x:auto"><table class="tbl labtbl"><thead><tr><th>' + A2('Test', 'التحليل') + '</th><th class="r">' + A2('Result', 'النتيجة') + '</th><th class="r">' + A2('Ideal', 'المثالي') + '</th></tr></thead><tbody>' + v.tests.map(t => row(t, v)).join('') + '</tbody></table></div>' : '') +
       '<button class="btn soft" data-lba="' + v.id + '">+ ' + A2('Add a test', 'ضيفي تحليل') + '</button>' +
       '<h3>' + A2('Report photos', 'صور التقرير') + '</h3>' + photoStrip('lab:' + v.id) + '</div>').join('') +
     '<datalist id="labNames">' + Object.keys(LAB_REF).map(n => '<option value="' + n + '">').join('') + '</datalist>';
@@ -94,8 +114,9 @@ VIEWS['me.labs'] = function(el){
   const testSheet = (v, t) => sheet('<h2>' + (t ? esc(t.name) : A2('Add a test', 'ضيفي تحليل')) + '</h2>' +
       '<label class="field"><span>' + A2('Test', 'التحليل') + '</span><input class="in" data-tn list="labNames2" value="' + esc(t ? t.name : '') + '"></label><datalist id="labNames2">' + Object.keys(LAB_REF).map(n => '<option value="' + n + '">').join('') + '</datalist>' +
       (t && LAB_REF[t.name] ? '<p class="note" style="text-align:start">' + LAB_REF[t.name].ar + '</p>' : '') +
+      (t && labIdeal(t) ? '<p class="note" style="text-align:start">\u2728 ' + A2('Ideal: ', 'المثالي: ') + '<bdi dir="ltr">' + labIdeal(t).lo + '–' + labIdeal(t).hi + ' ' + esc(t.unit || '') + '</bdi>' + (labIdeal(t).why ? ' — ' + labIdeal(t).why : '') + '</p>' : '') +
       '<div class="row"><label class="field"><span>' + A2('Result', 'النتيجة') + '</span><input class="in num" data-tv inputmode="decimal" value="' + esc(t ? t.value : '') + '"></label><label class="field"><span>' + A2('Unit', 'الوحدة') + '</span><input class="in" data-tu value="' + esc(t ? t.unit : '') + '"></label></div>' +
-      '<div class="row"><label class="field"><span>' + A2('Range from', 'المعدل من') + '</span><input class="in num" data-tl inputmode="decimal" value="' + esc(t ? t.lo : '') + '"></label><label class="field"><span>' + A2('to', 'لحد') + '</span><input class="in num" data-th inputmode="decimal" value="' + esc(t ? t.hi : '') + '"></label></div>' +
+      '<div class="row"><label class="field"><span>' + A2('Lab range from', 'معدل المعمل من') + '</span><input class="in num" data-tl inputmode="decimal" value="' + esc(t ? t.lo : '') + '"></label><label class="field"><span>' + A2('to', 'لحد') + '</span><input class="in num" data-th inputmode="decimal" value="' + esc(t ? t.hi : '') + '"></label></div>' +
       '<button class="btn full" data-ok>' + A2('Save', 'حفظ') + '</button>' + (t ? '<button class="btn soft full" data-del>' + A2('Delete test', 'امسحي التحليل') + '</button>' : ''),
     (sh, close) => {
       const nm = $('[data-tn]', sh);
