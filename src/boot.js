@@ -30,6 +30,7 @@ restoreWedding27Nov();
 photoMigrate();
 labsMigrate();
 seedLabs27Nov();
+seedBlood8Dec();
 frMigrate();
 frPlusMigrate();
 bookMigrate();

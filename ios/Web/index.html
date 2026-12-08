@@ -6762,6 +6762,8 @@ function labsMigrate(){
   S.labs = Array.isArray(S.labs) ? S.labs : [];
   S.labsTodo = Array.isArray(S.labsTodo) ? S.labsTodo : [];
 }
+/* 8 Dec: she told me her blood type. */
+function seedBlood8Dec(){ if (S.seed32) return; if (!S.bloodType) S.bloodType = 'A+'; S.seed32 = true; }
 /* 27 Nov: her first two lab visits, as she sent them, plus the follow-up tests we talked about. */
 function seedLabs27Nov(){
   if (S.seed31) return;
@@ -6788,7 +6790,8 @@ VIEWS['me.labs'] = function(el){
         visits.length + ' ' + A2('lab visits · last on ', 'زيارات معمل · آخر واحدة ') + niceDM(visits[0].date) + '. ' +
         (flags.length ? A2('Outside range: ', 'برا المعدل: ') + flags.map(t => '<bdi dir="ltr">' + esc(t.name) + ' ' + t.value + '</bdi>').join('، ') + '.' : A2('Everything is within range.', 'كل حاجة في المعدل الطبيعي.')) +
         (near.length ? ' ' + A2('Normal but not ideal: ', 'طبيعي بس مش في المثالي: ') + near.map(t => '<bdi dir="ltr">' + esc(t.name) + ' ' + t.value + '</bdi>').join('، ') + '.' : '')) +
-      '</p><button class="btn" id="lbNew">+ ' + A2('Add a lab visit', 'ضيفي زيارة معمل') + '</button></div>' +
+      '</p><p style="margin:0;font-weight:800">\u{1FA78} ' + A2('Blood type: ', 'فصيلة الدم: ') + '<button class="btn soft" id="lbBT" style="padding:4px 12px"><bdi dir="ltr">' + esc(S.bloodType || A2('add', 'ضيفيها')) + '</bdi></button></p>' +
+      '<button class="btn" id="lbNew">+ ' + A2('Add a lab visit', 'ضيفي زيارة معمل') + '</button></div>' +
     ('<div class="card"><h2>' + A2('Tests to do next', 'تحاليل لسه هعملها') + '</h2><div class="list">' + S.labsTodo.map(x =>
       '<div class="item' + (x.done ? ' done' : '') + '"><button class="tick' + (x.done ? ' on' : '') + '" data-ltd="' + x.id + '" aria-label="Done">' + CHECK + '</button><span class="t"><b><bdi dir="ltr">' + esc(x.name) + '</bdi></b>' + (x.why ? '<br><small>' + esc(x.why) + '</small>' : '') + '</span><button class="x" data-ltx="' + x.id + '" aria-label="Remove">×</button></div>').join('') +
       '</div><div class="row"><input class="in" id="ltN" placeholder="' + A2('Test name', 'اسم التحليل') + '" list="labNames"><button class="btn soft" id="ltAdd">' + A2('Add', 'ضيفي') + '</button></div></div>') +
@@ -6825,6 +6828,8 @@ VIEWS['me.labs'] = function(el){
       const del = $('[data-del]', sh); if (del) del.onclick = () => { v.tests = v.tests.filter(x => x !== t); save(); close(); again(); };
     });
   $('#lbNew', el).onclick = () => visitSheet(null);
+  $('#lbBT', el).onclick = () => sheet('<h2>' + A2('Blood type', 'فصيلة الدم') + '</h2><div class="chips">' + ['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(b => '<button class="chip' + (S.bloodType === b ? ' on' : '') + '" data-bt="' + b + '"><bdi dir="ltr">' + b + '</bdi></button>').join('') + '</div>',
+    (sh, close) => sh.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { S.bloodType = b.dataset.bt; save(); close(); again(); }));
   el.querySelectorAll('[data-lbe]').forEach(b => b.onclick = () => visitSheet(S.labs.find(v => v.id === b.dataset.lbe)));
   el.querySelectorAll('[data-lba]').forEach(b => b.onclick = () => testSheet(S.labs.find(v => v.id === b.dataset.lba), null));
   el.querySelectorAll('[data-lt]').forEach(r => r.onclick = () => { const [id, name] = r.dataset.lt.split('|'), v = S.labs.find(x => x.id === id); testSheet(v, v.tests.find(t => t.name === name)); });
@@ -8937,6 +8942,7 @@ restoreWedding27Nov();
 photoMigrate();
 labsMigrate();
 seedLabs27Nov();
+seedBlood8Dec();
 frMigrate();
 frPlusMigrate();
 bookMigrate();
